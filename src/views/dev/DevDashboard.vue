@@ -265,7 +265,7 @@
               <p class="section-card-title">Revenue by Payment Method</p>
               <div class="hbar-list">
                 <div v-for="(value, key) in f.by_method" :key="key" class="hbar-row">
-                  <span class="hbar-label">{{ key.toUpperCase() }}</span>
+                  <span class="hbar-label">{{ paymentMethodLabel(key) }}</span>
                   <div class="hbar-track">
                     <div class="hbar-fill hbar-fill--teal" :style="{ width: hBarW(value, maxMethodRevenue) + '%' }"></div>
                   </div>
@@ -324,7 +324,7 @@
                     <td data-label="Completed" class="td-date">{{ fmtDateTime(row.confirmed_at || row.failed_at) }}</td>
                     <td data-label="Status"><span :class="['status-badge', paymentStatusClass(row.status)]">{{ capitalize(row.status) }}</span></td>
                     <td data-label="Amount" class="td-amount">{{ formatUGX(row.amount) }}</td>
-                    <td data-label="Method" class="td-method">{{ (row.payment_method || '—').toUpperCase() }}</td>
+                    <td data-label="Method" class="td-method">{{ paymentMethodLabel(row.payment_method) }}</td>
                     <td data-label="Gateway" class="td-method">{{ (row.provider || 'jpesa').toUpperCase() }}</td>
                     <td data-label="Phone" class="td-muted">{{ row.phone || '—' }}</td>
                     <td data-label="Reference" class="td-muted"><code>{{ row.payment_reference || row.transaction_id || '—' }}</code></td>
@@ -475,7 +475,7 @@
               <p class="section-card-title">Commission by Payment Method</p>
               <div class="hbar-list">
                 <div v-for="(value, key) in c.by_method" :key="key" class="hbar-row">
-                  <span class="hbar-label">{{ key.toUpperCase() }}</span>
+                  <span class="hbar-label">{{ paymentMethodLabel(key) }}</span>
                   <div class="hbar-track">
                     <div class="hbar-fill hbar-fill--teal" :style="{ width: hBarW(value, maxMethodComm) + '%' }"></div>
                   </div>
@@ -509,7 +509,7 @@
                     <td data-label="Record" class="td-muted">#{{ row.id }}</td>
                     <td data-label="Date" class="td-date">{{ fmtDate(row.created_at) }}</td>
                     <td data-label="Plan"><span class="plan-chip">{{ capitalize(row.plan_type || '—') }}</span></td>
-                    <td data-label="Method" class="td-method">{{ (row.payment_method || '—').toUpperCase() }}</td>
+                    <td data-label="Method" class="td-method">{{ paymentMethodLabel(row.payment_method) }}</td>
                     <td data-label="Payment" class="td-amount">{{ formatUGX(row.amount) }}</td>
                     <td data-label="Commission" class="td-commission">{{ formatUGX(row.agent_commission_amount) }}</td>
                     <td data-label="Status">
@@ -848,6 +848,7 @@
 
 <script>
 import devApi from '../../utils/devApi'
+import { paymentMethodLabel } from '../../utils/paymentMethod'
 import { disableDevPreview, isDevPreviewEnabled } from '../../utils/devPreviewMode'
 import DeveloperWallet from '../../components/dev/DeveloperWallet.vue'
 import DeveloperChart from '../../components/dev/DeveloperChart.vue'
@@ -1000,6 +1001,7 @@ export default {
     document.body.style.overflow = ''
   },
   methods: {
+    paymentMethodLabel,
     selectSection(section) {
       this.activeSection = section
       this.closeMobileMenu()
