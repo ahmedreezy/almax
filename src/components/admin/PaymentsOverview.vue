@@ -21,7 +21,7 @@
               <td data-label="Customer"><strong>{{ payment.user?.username || 'Unknown member' }}</strong><small>{{ payment.user?.phone || payment.phone || '—' }}</small></td>
               <td data-label="Package"><strong>{{ packageName(payment) }}</strong><small>{{ capitalize(payment.plan_type) }}</small></td>
               <td data-label="Amount" class="amount-cell">{{ money(payment.amount) }}</td>
-              <td data-label="Gateway"><strong>{{ (payment.provider || payment.payment_method || '—').toUpperCase() }}</strong><small>{{ (payment.payment_method || '—').toUpperCase() }}</small></td>
+              <td data-label="Gateway"><strong>{{ paymentMethodLabel(payment.provider || payment.payment_method) }}</strong><small>{{ paymentMethodLabel(payment.payment_method) }}</small></td>
               <td data-label="Reference"><code>{{ payment.payment_reference || payment.transaction_id || '—' }}</code></td>
               <td data-label="Status"><span :class="['status-badge', 'status-' + payment.status]">{{ payment.status }}</span></td>
               <td><button type="button" class="view-button" @click.stop="openPayment(payment)">View</button></td>
@@ -49,7 +49,7 @@
           <dl class="detail-grid">
             <div><dt>Customer</dt><dd>{{ selected.user?.username || 'Unknown' }}</dd></div><div><dt>Phone</dt><dd>{{ selected.user?.phone || selected.phone || '—' }}</dd></div>
             <div><dt>Package</dt><dd>{{ packageName(selected) }}</dd></div><div><dt>Plan</dt><dd>{{ capitalize(selected.plan_type) }}</dd></div>
-            <div><dt>Gateway</dt><dd>{{ (selected.provider || '—').toUpperCase() }}</dd></div><div><dt>Method</dt><dd>{{ (selected.payment_method || '—').toUpperCase() }}</dd></div>
+            <div><dt>Gateway</dt><dd>{{ (selected.provider || '—').toUpperCase() }}</dd></div><div><dt>Method</dt><dd>{{ paymentMethodLabel(selected.payment_method) }}</dd></div>
             <div class="detail-wide"><dt>Payment reference</dt><dd><code>{{ selected.payment_reference || '—' }}</code></dd></div><div class="detail-wide"><dt>Transaction ID</dt><dd><code>{{ selected.transaction_id || '—' }}</code></dd></div>
             <div><dt>Attempted</dt><dd>{{ dateTime(selected.created_at) }}</dd></div><div><dt>Completed</dt><dd>{{ dateTime(selected.confirmed_at || selected.failed_at) }}</dd></div>
             <div v-if="selected.failure_reason" class="detail-wide detail-failure"><dt>Failure reason</dt><dd>{{ selected.failure_reason }}</dd></div>
@@ -70,6 +70,7 @@
 
 <script>
 import adminApi from '../../utils/adminApi'
+import { paymentMethodLabel } from '../../utils/paymentMethod'
 export default {
   name: 'PaymentsOverview',
   props: { focusSubscriptionId: { type: [Number, String], default: null } },
@@ -81,6 +82,7 @@ export default {
   async mounted() { window.addEventListener('keydown', this.onKeydown); document.addEventListener('visibilitychange', this.onVisibilityChange); await this.loadPayments(1); this.refreshTimer = window.setInterval(() => { if (!document.hidden && !this.drawerOpen) this.loadPayments(this.meta.current_page || 1, true) }, 30000) },
   beforeUnmount() { window.clearTimeout(this.searchTimer); window.clearInterval(this.refreshTimer); window.removeEventListener('keydown', this.onKeydown); document.removeEventListener('visibilitychange', this.onVisibilityChange); document.body.style.overflow = '' },
   methods: {
+    paymentMethodLabel,
     requestParams(page = 1) { const params = { page, per_page: this.filters.perPage, period: 'today' }; if (this.filters.search) params.search = this.filters.search; if (this.filters.status) params.status = this.filters.status; return params },
     async loadPayments(page = 1, quiet = false) { if (!quiet) this.loading = true; this.error = ''; try { const { data } = await adminApi.get('/api/payments', { params: this.requestParams(page) }); this.payments = data.data || []; this.meta = { current_page: data.current_page, last_page: data.last_page, per_page: data.per_page, total: data.total, from: data.from || 0, to: data.to || 0 }; this.lastUpdated = new Date().toISOString() } catch (error) { this.error = error.response?.data?.message || 'Today’s payments could not be loaded.' } finally { this.loading = false } },
     queueSearch() { window.clearTimeout(this.searchTimer); this.searchTimer = window.setTimeout(this.applyFilters, 350) },

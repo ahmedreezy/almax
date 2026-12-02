@@ -334,13 +334,13 @@
             <p v-if="forgotSubStep !== 'done'" class="mm-back" @click="vipStep = 3; isReturning = true; forgotError = ''">← Back to Login</p>
           </template>
 
-          <!-- ── PAYMENT PROMPT: pre-filled amount, phone, network ── -->
+          <!-- ── PAYMENT PROMPT: amount and mobile money number ── -->
           <template v-else-if="vipStep === 'payment-prompt'">
             <div class="mm-icon">📱</div>
             <h3 class="mm-title">PAY VIA <span class="gold-text">MOBILE MONEY</span></h3>
             <p v-if="selectedGroup" class="mm-sub">{{ selectedGroup.name }} &mdash; {{ Number(paymentQuote?.totalCharge ?? effectiveGroupPrice(selectedGroup)).toLocaleString() }} UGX total</p>
 
-            <div class="reg-form" style="text-align:left">
+            <form class="reg-form" @submit.prevent="submitPayment">
               <div class="field">
                 <label>Payment breakdown (UGX)</label>
                 <div class="payment-breakdown" aria-live="polite">
@@ -351,29 +351,19 @@
                 <p v-if="quoteLoading" class="security-q-hint">Confirming the current payment total…</p>
               </div>
               <div class="field">
-                <label>Mobile Money Phone</label>
-                <input v-model="payPhone" type="tel" placeholder="07XXXXXXXX" required maxlength="10" pattern="[0-9]{10}" />
-              </div>
-              <div class="field">
-                <label>Network</label>
-                <div class="provider-cards" style="margin-bottom:0">
-                  <div class="provider-card provider-card--disabled">
-                    <div class="provider-logo mtn-logo">MTN</div>
-                    <div class="provider-name">MTN MoMo</div>
-                    <div class="coming-soon-badge">Coming Soon</div>
-                  </div>
-                  <div class="provider-card" :class="{ selected: selectedProvider === 'airtel' }" @click="selectedProvider = 'airtel'">
-                    <div class="provider-logo airtel-logo">Airtel</div>
-                    <div class="provider-name">Airtel Money</div>
-                  </div>
+                <label for="vip-payment-phone">Mobile Money Phone</label>
+                <input id="vip-payment-phone" v-model.trim="payPhone" type="tel" inputmode="tel" placeholder="07XXXXXXXX" required maxlength="10" pattern="07[0-9]{8}" aria-describedby="vip-payment-networks" />
+                <div id="vip-payment-networks" class="payment-networks">
+                  <span>Supported networks</span>
+                  <span class="payment-network payment-network--mtn">MTN MoMo</span>
+                  <span class="payment-network payment-network--airtel">Airtel Money</span>
                 </div>
               </div>
-            </div>
-
-            <p v-if="payError" class="reg-error">{{ payError }}</p>
-            <button class="mm-next-btn" :disabled="!selectedProvider || !payPhone || payLoading || quoteLoading || !paymentQuote" @click="submitPayment">
-              {{ payLoading ? 'Sending request…' : '💳 Pay Now' }}
-            </button>
+              <p v-if="payError" class="reg-error" role="alert">{{ payError }}</p>
+              <button type="submit" class="mm-next-btn" :disabled="!validPayPhone || payLoading || quoteLoading || !paymentQuote">
+                {{ payLoading ? 'Sending request…' : '💳 Pay Now' }}
+              </button>
+            </form>
             <p class="mm-back" @click="vipStep = 3">← Back</p>
           </template>
 
@@ -508,7 +498,7 @@
                   </div>
                   <div class="payment-receipt-meta">
                     <span>{{ Number(activeSub.totalCharge || activeSub.amount || 0).toLocaleString() }} UGX</span>
-                    <span>{{ (activeSub.paymentMethod || 'Mobile Money').toUpperCase() }}</span>
+                    <span>{{ paymentMethodLabel(activeSub.paymentMethod, 'Mobile Money') }}</span>
                   </div>
                   <a v-if="activeSub.receiptUrl" :href="activeSub.receiptUrl" target="_blank" rel="noopener" class="payment-receipt-link">
                     View full receipt →
@@ -628,6 +618,7 @@ import axios from 'axios'
 import { getUser, isLoggedIn, saveUser } from '../utils/userAuth'
 import { DEFAULT_WHATSAPP_CHANNEL, resolveWhatsAppChannel } from '../utils/whatsappChannel'
 import { getApiBaseUrl } from '../utils/apiBase'
+import { paymentMethodLabel } from '../utils/paymentMethod'
 
 const API = getApiBaseUrl()
 const PENDING_PAYMENT_KEY = 'almax-pending-subscription-id'
@@ -679,7 +670,6 @@ export default {
       // Active VIP subscriptions for logged-in user (can be multiple)
       userActiveSubs: [],
       // Payment
-      selectedProvider: '',
       payPhone: '',
       payError: '',
       payLoading: false,
@@ -721,6 +711,9 @@ export default {
     }
   },
   computed: {
+    validPayPhone() {
+      return /^07[0-9]{8}$/.test(this.payPhone)
+    },
     // First active sub — used for pick-card unlock and VIP button visibility
     userActiveSub() {
       return this.userActiveSubs[0] || null
@@ -846,6 +839,7 @@ export default {
     document.removeEventListener('open-vip-status', this._openStatus)
   },
   methods: {
+    paymentMethodLabel,
     activateVipDialog() {
       this.lastFocusedElement = document.activeElement
       document.body.style.overflow = 'hidden'
@@ -1070,7 +1064,6 @@ export default {
       }
       this.linkedGroupId    = groupId || null
       this.selectedGroup    = null
-      this.selectedProvider = ''
       this.payPhone         = ''
       this.paymentQuote     = null
       this.vipStep          = 1
@@ -1094,7 +1087,6 @@ export default {
       this.activeSub        = null
       this.payError         = ''
       this.selectedGroup    = null
-      this.selectedProvider = ''
       this.payPhone         = ''
       this.paymentQuote     = null
       this.txnInput         = ''
@@ -1268,14 +1260,14 @@ export default {
       }
     },
     async submitPayment() {
-      if (!this.selectedProvider || !this.payPhone || !this.selectedGroup || !this.regUser || !this.paymentQuote) return
+      if (!this.validPayPhone || this.payLoading || this.quoteLoading || !this.selectedGroup || !this.regUser || !this.paymentQuote) return
       this.payLoading = true
       this.payError = ''
       try {
         const { data } = await axios.post('/api/subscriptions', {
           userId:        this.regUser.id,
           groupId:       this.selectedGroup.id,
-          paymentMethod: this.selectedProvider,
+          paymentMethod: 'mobile_money',
           phone:         this.payPhone
         })
         if (data.quote) this.paymentQuote = data.quote
@@ -1967,22 +1959,13 @@ export default {
 .li-change { background: none; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: var(--text-muted,#aaa); font-size: 12px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
 .li-change:hover { border-color: var(--gold,#ffd700); color: var(--gold,#ffd700); }
 
-/* Provider cards */
-.provider-cards { display: flex; gap: 12px; justify-content: center; margin-bottom: 16px; }
-.provider-card {
-  flex: 1; max-width: 150px; padding: 16px 12px;
-  background: var(--dark-3); border: 2px solid rgba(255,255,255,0.07);
-  border-radius: 14px; cursor: pointer; text-align: center;
-  transition: border-color 0.2s; min-width: 100px; position: relative;
+.payment-networks {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 10px; color: var(--text-muted); font-size: 12px;
 }
-.provider-card.selected { border-color: var(--gold); background: rgba(255,215,0,0.05); }
-.provider-card--disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
-.coming-soon-badge { position: absolute; top: -9px; right: -6px; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; background: #444; color: #bbb; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
-.provider-logo { font-size: 15px; font-weight: 900; padding: 8px 14px; border-radius: 8px; display: inline-block; margin-bottom: 8px; }
-.mtn-logo   { background: #FFCC00; color: #000; }
-.airtel-logo{ background: #ED1C24; color: #fff; }
-.provider-name { font-size: 12px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
-.provider-num  { font-size: 11px; color: var(--gold); font-weight: 600; }
+.payment-network { padding: 3px 8px; border-radius: 5px; font-weight: 700; }
+.payment-network--mtn { background: #ffcc00; color: #14100a; }
+.payment-network--airtel { background: #c51922; color: #fff; }
 
 /* Payment instructions */
 .payment-instructions {
